@@ -32,8 +32,8 @@ Before starting any task, always:
 2. Check `CHANGELOG_AGENT.md` for recent changes by previous sessions
 3. Inspect the actual file structure: `find backend/src frontend/src -type f 2>/dev/null`
 4. Run a quick health check:
-   - `cd backend && cargo check 2>&1 | tail -5` (if backend exists)
-   - `cd frontend && npm run type-check 2>&1 | tail -5` (if frontend exists)
+   - `cargo check -p logdock 2>&1 | tail -5` (backend)
+   - `cargo check -p logdock-frontend --target wasm32-unknown-unknown 2>&1 | tail -5` (frontend)
 5. Report the current state briefly before proceeding
 
 ---
@@ -70,11 +70,11 @@ cd backend && cargo clippy -- -D warnings
 cd backend && cargo test
 ```
 
-**Frontend changed:**
+**Frontend changed (Leptos / WASM):**
 ```bash
-cd frontend && npm run type-check
-cd frontend && npm run build
-cd frontend && npm run lint  # if configured
+cargo check -p logdock-frontend --target wasm32-unknown-unknown
+cargo clippy -p logdock-frontend --target wasm32-unknown-unknown -- -D warnings
+cd frontend && trunk build --release   # full build (produces frontend/dist)
 ```
 
 **If validation fails:**

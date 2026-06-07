@@ -1,22 +1,28 @@
-# Stage 1: Build frontend
-FROM node:20-alpine AS frontend-build
-ARG VITE_BASE_PATH=/
-ENV VITE_BASE_PATH=$VITE_BASE_PATH
+# Stage 1: Build frontend (Leptos -> WebAssembly via Trunk)
+FROM rust:1.88-bookworm AS frontend-build
+# Optional sub-path (e.g. /logdock). Empty means served at root.
+ARG APP_BASE_PATH=""
+ENV APP_BASE_PATH=$APP_BASE_PATH
+RUN rustup target add wasm32-unknown-unknown \
+    && curl -fsSL https://github.com/trunk-rs/trunk/releases/latest/download/trunk-x86_64-unknown-linux-gnu.tar.gz \
+       | tar -xz -C /usr/local/bin trunk
+WORKDIR /app
+COPY . .
 WORKDIR /app/frontend
-COPY frontend/package.json frontend/package-lock.json ./
-RUN npm ci
-COPY frontend/ .
-RUN npm run build
+RUN if [ -n "$APP_BASE_PATH" ]; then \
+        trunk build --release --public-url "${APP_BASE_PATH}/"; \
+    else \
+        trunk build --release; \
+    fi
 
-# Stage 2: Build backend
+# Stage 2: Build backend (axum server, statically linked with musl)
 FROM rust:1.88-bookworm AS backend-build
 RUN apt-get update && apt-get install -y --no-install-recommends musl-tools && rm -rf /var/lib/apt/lists/*
 RUN rustup target add x86_64-unknown-linux-musl
-WORKDIR /app/backend
-COPY backend/Cargo.toml backend/Cargo.lock ./
-RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release --target x86_64-unknown-linux-musl && rm -rf src
-COPY backend/src ./src
-RUN touch src/main.rs && cargo build --release --target x86_64-unknown-linux-musl && strip target/x86_64-unknown-linux-musl/release/logdock
+WORKDIR /app
+COPY . .
+RUN cargo build --release -p logdock --target x86_64-unknown-linux-musl \
+    && strip target/x86_64-unknown-linux-musl/release/logdock
 
 # Stage 3: Runtime
 FROM alpine:3.21
@@ -24,7 +30,7 @@ FROM alpine:3.21
 RUN apk add --no-cache ca-certificates curl && mkdir -p /data
 
 WORKDIR /app
-COPY --from=backend-build /app/backend/target/x86_64-unknown-linux-musl/release/logdock .
+COPY --from=backend-build /app/target/x86_64-unknown-linux-musl/release/logdock .
 COPY --from=frontend-build /app/frontend/dist ./dist
 
 ENV PORT=8080
