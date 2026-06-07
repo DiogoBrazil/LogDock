@@ -1,4 +1,4 @@
-# LogStreamer
+# LogDock
 
 Drop-in Docker log monitoring in a single container. Auto-discovers running containers, parses JSON logs, keeps a SQLite history, and serves a real-time browser UI with WebSocket streaming — no external database, queue, or reverse proxy required.
 
@@ -7,12 +7,12 @@ Built in Rust (Axum + Bollard + SQLite) with a React + Vite frontend embedded in
 ## Quick start
 
 ```bash
-docker run -d --name logstreamer \
+docker run -d --name logdock \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
-  -v logstreamer-data:/data \
+  -v logdock-data:/data \
   -e ADMIN_PASSWORD=change-me \
   -p 8080:8080 \
-  sgtribeiro/logstreamer:latest
+  sgtribeiro/logdock:latest
 ```
 
 Open <http://localhost:8080>, log in with `admin` / `change-me`, and start exploring the logs of every container on the host.
@@ -21,13 +21,13 @@ Open <http://localhost:8080>, log in with `admin` / `change-me`, and start explo
 
 ```yaml
 services:
-  logstreamer:
-    image: sgtribeiro/logstreamer:latest
+  logdock:
+    image: sgtribeiro/logdock:latest
     ports:
       - "8080:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-      - logstreamer-data:/data
+      - logdock-data:/data
     environment:
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD before starting}
 
@@ -36,10 +36,10 @@ services:
     # (no changes needed — logs are picked up automatically)
 
 volumes:
-  logstreamer-data:
+  logdock-data:
 ```
 
-To monitor only opt-in containers, set `CONTAINER_LABEL=logstreamer.enable=true` on the logstreamer service and add `labels: { logstreamer.enable: "true" }` to the containers you want to track.
+To monitor only opt-in containers, set `CONTAINER_LABEL=logdock.enable=true` on the logdock service and add `labels: { logdock.enable: "true" }` to the containers you want to track.
 
 ## Configuration
 
@@ -52,12 +52,12 @@ To monitor only opt-in containers, set `CONTAINER_LABEL=logstreamer.enable=true`
 | `DOCKER_SOCKET` | `/var/run/docker.sock` | Path to the Docker socket inside the container. |
 | `BUFFER_SIZE` | `10000` | Max entries in the in-memory ring buffer (used for the WS snapshot). |
 | `MAX_DB_LOGS` | `100000` | Max rows kept in SQLite. `0` disables rotation. |
-| `CONTAINER_LABEL` | *(none)* | Optional label filter, e.g. `logstreamer.enable=true`. |
-| `RUST_LOG` | `logstreamer=info` | Tracing filter. |
+| `CONTAINER_LABEL` | *(none)* | Optional label filter, e.g. `logdock.enable=true`. |
+| `RUST_LOG` | `logdock=info` | Tracing filter. |
 
 ## Security notes
 
-- The Docker socket is mounted **read-only**; LogStreamer never starts, stops, or mutates containers.
+- The Docker socket is mounted **read-only**; LogDock never starts, stops, or mutates containers.
 - All data endpoints (`/api/containers`, `/api/logs`, `/api/keys`) and the WebSocket (`/ws?token=...`) require a valid JWT. Only `POST /api/auth/login` and `GET /healthz` are public.
 - Default admin credentials **must** be set via `ADMIN_PASSWORD`. There is no insecure fallback.
 - For production, set `JWT_SECRET` to a stable value (e.g. 64 hex characters) so sessions survive restarts.
@@ -69,38 +69,38 @@ To monitor only opt-in containers, set `CONTAINER_LABEL=logstreamer.enable=true`
 ## Building locally
 
 ```bash
-docker build -t logstreamer:dev .
+docker build -t logdock:dev .
 docker run --rm -p 8080:8080 \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
-  -e ADMIN_PASSWORD=dev logstreamer:dev
+  -e ADMIN_PASSWORD=dev logdock:dev
 ```
 
 ## Reverse-proxy sub-path
 
-To serve LogStreamer under a sub-path such as `/logstreamer`, configure both the runtime router prefix and the frontend build base:
+To serve LogDock under a sub-path such as `/logdock`, configure both the runtime router prefix and the frontend build base:
 
 | Variable | When | Example | Notes |
 |----------|------|---------|-------|
-| `BASE_PATH` | runtime | `/logstreamer` | No trailing slash. Axum nests the app under this prefix. |
-| `VITE_BASE_PATH` | build-time | `/logstreamer/` | Must end with `/` because Vite uses it for asset URLs. |
+| `BASE_PATH` | runtime | `/logdock` | No trailing slash. Axum nests the app under this prefix. |
+| `VITE_BASE_PATH` | build-time | `/logdock/` | Must end with `/` because Vite uses it for asset URLs. |
 
 Example build:
 
 ```bash
 docker build \
-  --build-arg VITE_BASE_PATH=/logstreamer/ \
-  -t sgtribeiro/logstreamer:0.2.0-subpath .
+  --build-arg VITE_BASE_PATH=/logdock/ \
+  -t sgtribeiro/logdock:0.2.0-subpath .
 ```
 
-Run the container with `BASE_PATH=/logstreamer` so the backend routes and WebSocket endpoint are exposed under the same prefix.
+Run the container with `BASE_PATH=/logdock` so the backend routes and WebSocket endpoint are exposed under the same prefix.
 
 ## Publishing (maintainer)
 
 ```bash
 docker login
 docker buildx build --platform linux/amd64 \
-  -t sgtribeiro/logstreamer:0.1.0 \
-  -t sgtribeiro/logstreamer:latest \
+  -t sgtribeiro/logdock:0.1.0 \
+  -t sgtribeiro/logdock:latest \
   --push .
 ```
 
