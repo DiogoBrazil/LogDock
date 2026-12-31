@@ -1,25 +1,10 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct LogEntry {
-    pub id: String,
-    pub container_id: String,
-    pub container_name: String,
-    pub timestamp: DateTime<Utc>,
-    pub stream: String,
-    pub data: serde_json::Value,
-    pub raw: String,
-    pub is_json: bool,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ContainerInfo {
-    pub id: String,
-    pub name: String,
-    pub image: String,
-    pub status: String,
-}
+// Transport types (REST/WebSocket contracts) live in the shared crate so the
+// backend and the Leptos frontend stay in sync. Re-exported here so the rest of
+// the backend keeps importing them from `crate::models`.
+pub use logdock_shared::{ContainerInfo, LogEntry, LoginResponse, UserRole, WsMessage};
 
 #[derive(Debug, Clone, Default)]
 pub struct LogQuery {
@@ -30,46 +15,6 @@ pub struct LogQuery {
     pub filters: Option<serde_json::Value>,
     pub limit: usize,
     pub offset: usize,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type")]
-pub enum WsMessage {
-    #[serde(rename = "containers")]
-    Containers { containers: Vec<ContainerInfo> },
-    #[serde(rename = "keys_update")]
-    KeysUpdate {
-        container_id: String,
-        keys: Vec<String>,
-    },
-    #[serde(rename = "log")]
-    Log(LogEntry),
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub enum UserRole {
-    Admin,
-    ReadOnly,
-}
-
-impl std::fmt::Display for UserRole {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            UserRole::Admin => write!(f, "Admin"),
-            UserRole::ReadOnly => write!(f, "ReadOnly"),
-        }
-    }
-}
-
-impl std::str::FromStr for UserRole {
-    type Err = anyhow::Error;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "Admin" => Ok(UserRole::Admin),
-            "ReadOnly" => Ok(UserRole::ReadOnly),
-            _ => Err(anyhow::anyhow!("Unknown role: {}", s)),
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,13 +31,6 @@ pub struct User {
 pub struct LoginRequest {
     pub username: String,
     pub password: String,
-}
-
-#[derive(Debug, Serialize)]
-pub struct LoginResponse {
-    pub token: String,
-    pub username: String,
-    pub role: UserRole,
 }
 
 #[derive(Debug, Deserialize)]

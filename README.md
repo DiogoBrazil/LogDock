@@ -2,7 +2,7 @@
 
 Drop-in Docker log monitoring in a single container. Auto-discovers running containers, parses JSON logs, keeps a SQLite history, and serves a real-time browser UI with WebSocket streaming — no external database, queue, or reverse proxy required.
 
-Built in Rust (Axum + Bollard + SQLite) with a React + Vite frontend embedded in the same image. Final image is ~30 MB (`linux/amd64`).
+A fully-Rust stack: an Axum + Bollard + SQLite backend and a [Leptos](https://leptos.dev) frontend (client-side rendered to WebAssembly), organized as a Cargo workspace (`backend/`, `frontend/`, `shared/`) and shipped together in one image (`linux/amd64`).
 
 ## Quick start
 
@@ -68,11 +68,39 @@ To monitor only opt-in containers, set `CONTAINER_LABEL=logdock.enable=true` on 
 
 ## Building locally
 
+Build and run the whole thing in Docker:
+
 ```bash
 docker build -t logdock:dev .
 docker run --rm -p 8080:8080 \
   -v /var/run/docker.sock:/var/run/docker.sock:ro \
   -e ADMIN_PASSWORD=dev logdock:dev
+```
+
+### Local development (without Docker)
+
+Prerequisites: a Rust toolchain, the WASM target, and [Trunk](https://trunkrs.dev):
+
+```bash
+rustup target add wasm32-unknown-unknown
+cargo install trunk
+```
+
+Run the backend and the frontend dev server in two terminals:
+
+```bash
+# Terminal 1 — backend on :8080
+ADMIN_PASSWORD=dev cargo run -p logdock
+
+# Terminal 2 — frontend with hot reload (proxies /api and /ws to :8080)
+cd frontend && trunk serve --open
+```
+
+Validation:
+
+```bash
+cargo check -p logdock                                       # backend
+cargo check -p logdock-frontend --target wasm32-unknown-unknown   # frontend
 ```
 
 ## Reverse-proxy sub-path
@@ -82,13 +110,13 @@ To serve LogDock under a sub-path such as `/logdock`, configure both the runtime
 | Variable | When | Example | Notes |
 |----------|------|---------|-------|
 | `BASE_PATH` | runtime | `/logdock` | No trailing slash. Axum nests the app under this prefix. |
-| `VITE_BASE_PATH` | build-time | `/logdock/` | Must end with `/` because Vite uses it for asset URLs. |
+| `APP_BASE_PATH` | build-time | `/logdock` | No trailing slash. Baked into the WASM bundle: sets the Trunk asset `--public-url` and the Leptos router base. |
 
 Example build:
 
 ```bash
 docker build \
-  --build-arg VITE_BASE_PATH=/logdock/ \
+  --build-arg APP_BASE_PATH=/logdock \
   -t sgtribeiro/logdock:0.2.0-subpath .
 ```
 

@@ -3,14 +3,11 @@
 .env.*
 !.env.example
 
-# Rust backend
-/backend/target
+# Rust workspace build output
+/target
 
-# Node / frontend
-node_modules
-dist
-dist-ssr
-*.local
+# Frontend (Trunk) build output
+/frontend/dist
 
 # Logs
 *.log

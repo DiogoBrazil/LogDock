@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* Scan the Rust sources for Tailwind utility classes used in `view!` macros. */
+@source "../src";

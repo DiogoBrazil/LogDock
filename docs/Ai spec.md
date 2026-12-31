@@ -9,7 +9,7 @@ LogDock is a drop-in log monitoring system for Docker containers.
 It runs as a single container, automatically discovers running containers,
 collects stdout/stderr logs, parses JSON logs when possible, stores history
 in SQLite, keeps a real-time ring buffer in memory, and exposes both a REST API
-and a WebSocket stream to a React SPA served by the Rust backend itself.
+and a WebSocket stream to a Leptos (WebAssembly) SPA served by the Rust backend itself.
 
 Primary goal:
 Provide a zero-config, single-container, browser-based log viewer for Docker
@@ -87,12 +87,18 @@ The project must follow these principles:
 - tokio-stream 0.1
 
 ### Frontend
-- React 18+
-- TypeScript 5+
-- Vite 6+
-- Tailwind CSS 4+
-- @tanstack/react-virtual 3+
-- lucide-react
+- Rust (stable), compiled to WebAssembly
+- Leptos 0.8 (client-side rendering, `csr` feature)
+- leptos_router 0.8
+- Trunk (build tool and dev server)
+- Tailwind CSS 4+ (compiled by Trunk)
+- gloo-net (HTTP + WebSocket), gloo-storage, gloo-timers
+- Manual list windowing (no JS virtualization library); inline SVG icons
+
+### Workspace
+- Cargo workspace at the repo root with members `backend/`, `frontend/`, `shared/`
+- `shared/` (crate `logdock-shared`) holds the transport types (`LogEntry`,
+  `ContainerInfo`, `WsMessage`, `LoginResponse`, `UserRole`) used by both sides
 
 ### Persistence
 - SQLite stored in `/data/logdock.db`
@@ -143,18 +149,23 @@ The React frontend owns:
 | `api.rs` | REST handlers (thin) | Business logic beyond simple mapping |
 | `models.rs` | Shared transport/domain structs | Implementation logic |
 
-### Frontend module responsibilities
+### Frontend module responsibilities (Leptos crate `frontend/src/`)
 
 | File | Owns | Must NOT contain |
 |------|------|------------------|
-| `App.tsx` | Root layout, top-level composition | Business logic, data fetching |
-| `hooks/useWebSocket.ts` | WS connection lifecycle, reconnect | Rendering logic, DOM manipulation |
-| `hooks/useLogs.ts` | Log state, filter state, derived lists, known keys | DOM concerns, rendering |
-| `components/Sidebar.tsx` | Container selector, JSON filters, stream selector | Data fetching, WS logic |
-| `components/LogTable.tsx` | Virtualization, auto-scroll, row orchestration | Data fetching, filter logic |
-| `components/LogRow.tsx` | Row rendering, expand/collapse, summary | Heavy data transformation |
-| `components/SearchBar.tsx` | Search input, debounce | Data fetching |
-| `lib/api.ts` | Fetch helpers for REST endpoints | UI concerns |
+| `main.rs` | Mount the app to the DOM | Business logic |
+| `app.rs` | Router, protected route, top-level composition | Business logic, data fetching |
+| `ws.rs` | WS connection lifecycle, reconnect, message dispatch | Rendering, layout |
+| `logs.rs` | Log/filter/view state (signals + memos), historical fetch, derived lists | DOM concerns, rendering |
+| `auth.rs` | Auth state (signal + localStorage), login/logout | Rendering |
+| `api.rs` | REST helpers (login, historical logs) | UI concerns |
+| `components/dashboard.rs` | Toolbar + layout shell, top-level composition | Transport logic |
+| `components/sidebar.rs` | Container selector, JSON key filters | Data fetching, WS logic |
+| `components/log_table.rs` | Windowing (stream) + pagination, row orchestration | Data fetching, filter logic |
+| `components/log_row.rs` | Row rendering, expand/collapse, copy, summary | Heavy data transformation |
+| `components/search_bar.rs` | Search input | Data fetching |
+| `util.rs` | Container colors, level badges, clipboard, export | UI/state orchestration |
+| `icons.rs` | Inline SVG icons | Logic |
 
 ### Architecture boundaries
 
@@ -568,12 +579,12 @@ Required runtime packages: `ca-certificates`, `libsqlite3-0`
 - Use `tokio::sync::RwLock` for shared mutable state
 - No `.unwrap()` in runtime code paths; use `?` or `.unwrap_or_default()`
 
-### TypeScript/React
-- Functional components only
-- Hooks for all state management
-- `type` over `interface` for data transfer objects
-- Named exports for components, default export only for `App`
-- Tailwind utility classes; no CSS files
+### Rust/Leptos (frontend)
+- `#[component]` functions; reactive state via signals (`RwSignal`, `Memo`)
+- Keep components focused on rendering; keep app state in `logs.rs` / `auth.rs`
+- Share transport types via the `shared` crate — never redefine them in the frontend
+- Tailwind utility classes inside `view!`; no hand-written CSS files
+- No `.unwrap()` in runtime paths; degrade gracefully (`ok()`, `unwrap_or_default()`)
 
 ### General
 - No commented-out code in commits
