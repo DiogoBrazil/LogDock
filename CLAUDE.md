@@ -13,24 +13,25 @@ If a task conflicts with `AI_SPEC.md`, call it out before proceeding.
 
 ## Quick reference
 
-- Backend: Rust (Axum + Bollard + Rusqlite) in `backend/`
-- Frontend: React + TypeScript + Vite in `frontend/`
-- Single container deployment via Docker
+- Cargo workspace: `backend/` (axum server), `frontend/` (Leptos CSR app), `shared/` (transport types used by both)
+- Backend: Rust (Axum + Bollard + Rusqlite) in `backend/` (crate `logdock`)
+- Frontend: Rust + Leptos, client-side rendered to WebAssembly, built with Trunk, in `frontend/` (crate `logdock-frontend`)
+- Single container deployment via Docker; the axum backend serves the built frontend (`dist/`)
 - SQLite for persistence, ring buffer for real-time
 - WebSocket for live streaming, REST for historical queries
 
 ## Validation commands
 
 ```bash
-# Backend
-cd backend && cargo check
-cd backend && cargo clippy -- -D warnings
-cd backend && cargo test
+# Backend (host target)
+cargo check -p logdock
+cargo clippy -p logdock -- -D warnings
+cargo test -p logdock
 
-# Frontend
-cd frontend && npm run type-check
-cd frontend && npm run build
-cd frontend && npm run lint
+# Frontend (WASM target)
+cargo check -p logdock-frontend --target wasm32-unknown-unknown
+cargo clippy -p logdock-frontend --target wasm32-unknown-unknown -- -D warnings
+cd frontend && trunk build --release   # produces frontend/dist
 
 # Full build
 docker build -t logdock:dev .

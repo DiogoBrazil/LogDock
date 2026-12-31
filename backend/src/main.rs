@@ -17,7 +17,8 @@ use axum::routing::get;
 use axum::Router;
 
 use tokio::sync::{broadcast, RwLock};
-use tower_http::services::ServeDir;
+use tower::ServiceBuilder;
+use tower_http::services::{ServeDir, ServeFile};
 
 use buffer::RingBuffer;
 use config::Config;
@@ -69,9 +70,22 @@ async fn main() -> anyhow::Result<()> {
         collector::run(collector_state).await;
     });
 
+    // Serve the SPA: static assets from STATIC_DIR, falling back to index.html
+    // for unknown paths so client-side routes (e.g. /login) survive a refresh.
+    // ServeDir serves index.html on a miss but tags it 404; remap that to 200 so
+    // deep-link refreshes return a clean status (assets keep their real status).
+    let index_html = format!("{static_dir}/index.html");
+    let static_service = ServiceBuilder::new()
+        .map_response(|mut res: axum::http::Response<_>| {
+            if res.status() == StatusCode::NOT_FOUND {
+                *res.status_mut() = StatusCode::OK;
+            }
+            res
+        })
+        .service(ServeDir::new(&static_dir).not_found_service(ServeFile::new(index_html)));
     let app_inner = api::router(state.clone())
         .merge(ws::router(state.clone()))
-        .fallback_service(ServeDir::new(&static_dir));
+        .fallback_service(static_service);
     let base = state.config.base_path.clone();
     let app = if base.is_empty() {
         app_inner

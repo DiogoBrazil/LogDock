@@ -128,8 +128,8 @@ Phase 3: Frontend Core
 Implementar useWebSocket.ts com reconnect automático
 
 ### Prerequisites
-- Frontend inicializado com Vite + React + TypeScript
-- `frontend/src/types/index.ts` com tipos WsMessage definidos
+- Frontend inicializado com Leptos (crate `logdock-frontend`, build via Trunk)
+- Tipos de transporte definidos no crate `shared` (`WsMessage` etc.)
 
 ### Goal
 Criar `frontend/src/hooks/useWebSocket.ts` com:
@@ -154,8 +154,8 @@ Criar `frontend/src/hooks/useWebSocket.ts` com:
 
 ### Validation
 ```bash
-npm run type-check
-npm run build
+cargo check -p logdock-frontend --target wasm32-unknown-unknown
+cd frontend && trunk build --release
 ```
 E descrever teste manual:
 - Abrir browser, verificar conexão no console

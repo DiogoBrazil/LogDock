@@ -1,0 +1,18 @@
+[build]
+target = "index.html"
+dist = "dist"
+
+# Pin the Tailwind CSS standalone CLI to v4 (the project uses v4 `@import`/`@source`
+# syntax; Trunk would otherwise default to the v3 CLI).
+[tools]
+tailwindcss = "4.3.0"
+
+[serve]
+# Dev server: proxy API and WebSocket to the running backend on :8080,
+# mirroring the old Vite dev proxy.
+[[proxy]]
+backend = "http://localhost:8080/api"
+
+[[proxy]]
+backend = "ws://localhost:8080/ws"
+ws = true
